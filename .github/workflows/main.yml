@@ -25,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      -       - name: Set up Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -35,12 +35,8 @@ jobs:
           mkdir -p app-src
           unzip -q "PDFPro-Android (1).zip" -d app-src
 
-      - name: Set up Gradle 8.11.1
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-
-      - name: Build Release AAB
+      - name: Locate Android project
+        id: project
         run: |
           SETTINGS=$(find app-src -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
 
@@ -51,9 +47,17 @@ jobs:
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "Project directory: $PROJECT_DIR"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Android project found: $PROJECT_DIR"
 
-          cd "$PROJECT_DIR"
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build Release AAB
+        working-directory: ${{ steps.project.outputs.project_dir }}
+        run: |
           gradle --no-daemon bundleRelease
 
       - name: Upload AAB
@@ -63,4 +67,4 @@ jobs:
           path: app-src/**/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 14
-
+          
